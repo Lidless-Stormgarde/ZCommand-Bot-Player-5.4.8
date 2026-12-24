@@ -1,0 +1,12 @@
+## Interface: 50400
+## Title: ZCommand
+## Notes: Manage your Stormgarde playerbots with buttons instead of .bot commands
+## Author: Lidless
+## Version: 5.4.8-0.8
+## SavedVariables: ZCommandDB
+
+Core.lua
+Party.lua
+Minimap.lua
+Dev.lua
+DevRun.lua
