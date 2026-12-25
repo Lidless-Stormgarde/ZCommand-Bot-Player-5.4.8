@@ -1,6 +1,7 @@
 -- ZCommand development: runs the test list of DevTasks.lua once after a /reload
 -- and saves the results in ZCommandDB.run. Without a list in DevTasks.lua it does nothing.
 local ADDON, Z = ...
+local STOPPED = "stopped by the player"
 local dev = Z.dev
 
 local T = {}		-- what a test can use
@@ -59,7 +60,7 @@ local function Bar()
 	bar.stop:SetPoint("BOTTOMRIGHT", -8, 6)
 	bar.stop:SetScript("OnClick", function()
 		if co then
-			dev:StopTasks("stopped by the player")
+			dev:StopTasks(STOPPED)
 		else
 			bar:Hide()
 		end
@@ -216,9 +217,14 @@ local function Over(why)
 	results.finished = date("%Y-%m-%d %H:%M:%S")
 	results.result = why
 	results = nil
-	Z.db.runDone = Z.tasks.id
-	Show("Test over (" .. why .. "). Press Save, it reloads the interface.", true)
-	bar.next.label:SetText("Save")
+	if why == STOPPED then		-- not done: it starts again from the beginning after a reload
+		Show("Test stopped. Press Restart, it reloads the interface, and the test starts from the beginning.", true)
+		bar.next.label:SetText("Restart")
+	else
+		Z.db.runDone = Z.tasks.id
+		Show("Test over (" .. why .. "). Press Save, it reloads the interface.", true)
+		bar.next.label:SetText("Save")
+	end
 	bar.skip:Hide()
 	bar.next:SetScript("OnClick", function()
 		ReloadUI()

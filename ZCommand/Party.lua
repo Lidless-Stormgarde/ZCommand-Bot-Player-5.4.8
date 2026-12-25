@@ -2,6 +2,10 @@
 local ADDON, Z = ...
 
 local WIDTH = 330
+-- the window is one tab at a time; Dungeon is the one to leave open
+local TABS = { "Summon", "Dungeon", "Trade", "Player" }
+local DUNGEON = 2
+Z.pages = {}
 local STATES = { "Aggressive", "Follow", "Flee" }
 local HINT = {
 	Aggressive = "Attacks nearby enemies on its own.",
@@ -173,7 +177,7 @@ local function CreateRow(win, i)
 	row.unit = unit
 	row:SetWidth(WIDTH - 16)
 	row:SetHeight(24)
-	row:SetPoint("TOPLEFT", 8, -146 - (i - 1) * 26)
+	row:SetPoint("TOPLEFT", 8, -92 - (i - 1) * 26)
 	row:RegisterForClicks("LeftButtonUp")
 	row:SetAttribute("unit", unit)
 	row:SetAttribute("type1", "target")
@@ -259,13 +263,82 @@ function Z:PlaceWindow()
 	end
 end
 
+-- Held by its top left corner: the height changes with the tabs and the party
+function Z:AnchorWindow()
+	local win = self.win
+	local x, y = win:GetLeft(), win:GetTop()
+	if x and y and not InCombatLockdown() then
+		win:ClearAllPoints()
+		win:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x, y)
+		self.db.pos = { "TOPLEFT", "BOTTOMLEFT", x, y }
+	end
+end
+
+function Z:SetPageHeight(name, h)
+	local page = self.pages[name]
+	if InCombatLockdown() or page:GetAttribute("h") == h then
+		return
+	end
+	page:SetAttribute("h", h)
+	if page:IsShown() then
+		self.win:SetHeight(h)
+	end
+end
+
+function Z:CreateTabs()
+	local win = self.win
+	for i, name in ipairs(TABS) do
+		local page = CreateFrame("Frame", nil, win, "SecureHandlerBaseTemplate")
+		page:SetAllPoints(win)
+		page:SetAttribute("h", 200)
+		page:Hide()
+		self.pages[i] = page
+		self.pages[name] = page
+	end
+	self.tabs = {}
+	for i, name in ipairs(TABS) do
+		-- secure, so the tabs work in combat too
+		local tab = MakeButton(win, name, 70, 20, "SecureHandlerClickTemplate")
+		tab:SetPoint("TOPLEFT", 8 + (i - 1) * 73, -5)
+		SecureHandlerSetFrameRef(tab, "win", win)
+		for n in ipairs(TABS) do
+			SecureHandlerSetFrameRef(tab, "page" .. n, self.pages[n])
+		end
+		tab:SetAttribute("tab", i)
+		tab:SetAttribute("_onclick", [[
+			local mine = self:GetAttribute("tab")
+			for i = 1, 4 do
+				local page = self:GetFrameRef("page" .. i)
+				if i == mine then
+					page:Show()
+					self:GetFrameRef("win"):SetHeight(page:GetAttribute("h"))
+				else
+					page:Hide()
+				end
+			end
+		]])
+		self.tabs[i] = tab
+		self.pages[i]:SetScript("OnShow", function()
+			Z.db.page = i
+			for n, t in ipairs(Z.tabs) do
+				local on = n == i
+				t.bg:SetTexture(on and 0.12 or 0.22, on and 0.3 or 0.22, on and 0.45 or 0.25, 1)
+			end
+			if Z.menu then
+				Z.menu:Hide()
+			end
+			Z:Refresh()
+		end)
+	end
+end
+
 function Z:CreateWindow()
 	-- a secure frame, so the key binding can open and close it in combat
 	local win = CreateFrame("Frame", "ZCommandFrame", UIParent, "SecureHandlerBaseTemplate")
 	self.win = win
 	win:Hide()
 	win:SetWidth(WIDTH)
-	win:SetHeight(258)
+	win:SetHeight(200)
 	win:SetFrameStrata("MEDIUM")
 	win:SetClampedToScreen(true)
 	win:SetMovable(true)
@@ -281,8 +354,7 @@ function Z:CreateWindow()
 		if f.moving and not InCombatLockdown() then
 			f.moving = nil
 			f:StopMovingOrSizing()
-			local p, _, rp, x, y = f:GetPoint()
-			Z.db.pos = { p, rp, x, y }
+			Z:AnchorWindow()
 		end
 	end
 	win:SetScript("OnDragStop", Stop)
@@ -294,10 +366,6 @@ function Z:CreateWindow()
 	win:SetBackdropBorderColor(0, 0, 0, 1)
 	self:PlaceWindow()
 
-	local title = win:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	title:SetPoint("TOPLEFT", 8, -8)
-	title:SetText("ZCommand - Party")
-
 	local close = CreateFrame("Button", nil, win, "SecureHandlerClickTemplate")
 	close:SetWidth(24)
 	close:SetHeight(24)
@@ -308,12 +376,15 @@ function Z:CreateWindow()
 	SecureHandlerSetFrameRef(close, "win", win)
 	close:SetAttribute("_onclick", [[ self:GetFrameRef("win"):Hide() ]])
 
-	-- Adding bots
-	Title(win, "Add a bot", 8, -34)
+	self:CreateTabs()
+
+	-- Summon: adding bots, and below that the player's other characters (Alts.lua)
+	local page = self.pages.Summon
+	Title(page, "Add a bot", 8, -32)
 	self.addButtons = {}
 	for i, role in ipairs({ "Tank", "DPS", "Healer" }) do
-		local b = MakeButton(win, "+ " .. role, 74, 22)
-		b:SetPoint("TOPLEFT", 8 + (i - 1) * 78, -48)
+		local b = MakeButton(page, "+ " .. role, 74, 22)
+		b:SetPoint("TOPLEFT", 8 + (i - 1) * 78, -46)
 		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		b.tip = { "Add a " .. role .. " bot", "Left click: any class.", "Right click: choose the class and the spec." }
 		b:SetScript("OnClick", function(f, button)
@@ -332,8 +403,8 @@ function Z:CreateWindow()
 		end)
 		self.addButtons[role] = b
 	end
-	local gear = MakeButton(win, "Gear: ?", 80, 22)
-	gear:SetPoint("TOPLEFT", 242, -48)
+	local gear = MakeButton(page, "Gear: ?", 80, 22)
+	gear:SetPoint("TOPLEFT", 242, -46)
 	gear.tip = function()
 		return { "Gear of the bots you add", "Now: " .. (Z.pvpGear == nil and "not known yet" or Z.pvpGear and "PvP" or "PvE") .. ".", "Click: change between PvE and PvP." }
 	end
@@ -342,16 +413,17 @@ function Z:CreateWindow()
 	end)
 	self.gearButton = gear
 
-	-- The whole party
-	Title(win, "Everyone", 8, -78)
-	local attack = MakeButton(win, "Attack", 48, 22)
-	attack:SetPoint("TOPLEFT", 8, -92)
+	-- Dungeon: the whole party, the members, and their spells (Side.lua)
+	page = self.pages.Dungeon
+	Title(page, "Everyone", 8, -32)
+	local attack = MakeButton(page, "Attack", 48, 22)
+	attack:SetPoint("TOPLEFT", 8, -46)
 	attack.tip = { "Attack", "Every bot attacks your target." }
 	attack:SetScript("OnClick", function()
 		Z:Attack()
 	end)
-	local pull = MakeButton(win, "Pull", 40, 22)
-	pull:SetPoint("TOPLEFT", 58, -92)
+	local pull = MakeButton(page, "Pull", 40, 22)
+	pull:SetPoint("TOPLEFT", 58, -46)
 	pull.tip = { "Pull", "The bots pull your target." }
 	pull:SetScript("OnClick", function()
 		Z:Pull()
@@ -359,10 +431,10 @@ function Z:CreateWindow()
 	self.partyButtons = { Attack = attack, Pull = pull }
 	for i, what in ipairs({ "Follow", "Aggressive", "Flee" }) do
 		local x = 104 + (i - 1) * 74
-		Title(win, what, x, -78)
+		Title(page, what, x, -32)
 		for n, on in ipairs({ true, false }) do
-			local b = MakeButton(win, on and "On" or "Off", 34, 22)
-			b:SetPoint("TOPLEFT", x + (n - 1) * 35, -92)
+			local b = MakeButton(page, on and "On" or "Off", 34, 22)
+			b:SetPoint("TOPLEFT", x + (n - 1) * 35, -46)
 			b.label:SetTextColor(on and 0.3 or 1, on and 1 or 0.4, on and 0.3 or 0.4)
 			b.tip = { what .. (on and " on" or " off") .. " for every bot", HINT[what] }
 			b:SetScript("OnClick", function()
@@ -372,15 +444,22 @@ function Z:CreateWindow()
 		end
 	end
 
-	Title(win, "Party members", 8, -128)
-	self.empty = Title(win, "Nobody is in your party.", 12, -152)
+	Title(page, "Party members", 8, -76)
+	self.empty = Title(page, "Nobody is in your party.", 12, -98)
 	self.empty:SetTextColor(0.6, 0.6, 0.6)
 	self.rows = {}
 	for i = 1, 4 do
-		self.rows[i] = CreateRow(win, i)
+		self.rows[i] = CreateRow(page, i)
 	end
 
+	self:CreateAltPanel(self.pages.Summon)
+	self:CreateTradePanel(self.pages.Trade)
+	self:CreateSpellIcons(self.pages.Dungeon)
+	self:CreatePlayerPanel(self.pages.Player)
+	self.pages[self.pages[self.db.page] and self.db.page or DUNGEON]:Show()
+
 	win:SetScript("OnShow", function()
+		Z:AnchorWindow()
 		Z:Refresh()
 		if Z.pvpGear == nil and not Z.gearAsked then
 			Z.gearAsked = true
@@ -435,4 +514,6 @@ function Z:Refresh()
 		self.empty:Show()
 	end
 	self:RefreshAlts()
+	self:RefreshTrade()
+	self:RefreshSpells()
 end

@@ -451,7 +451,6 @@ events:SetScript("OnEvent", function(self, event, name, sender)
 		Z.db = ZCommandDB
 		Z.db.angle = Z.db.angle or 200
 		Z:CreateWindow()
-		Z:CreateAltPanel()
 		Z:CreateMinimapButton()
 		self:RegisterEvent("GROUP_ROSTER_UPDATE")
 		self:RegisterEvent("CHAT_MSG_SAY")

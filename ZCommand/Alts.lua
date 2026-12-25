@@ -107,6 +107,8 @@ local function MuteTabs(mute)
 	end
 end
 
+Z.equips = {}
+
 function Z:ListBags(name)
 	if self.listing then
 		return
@@ -115,7 +117,7 @@ function Z:ListBags(name)
 		self:Print(name .. " has to be your target.")
 		return
 	end
-	self.listing = { name = name, items = {}, till = GetTime() + 4 }
+	self.listing = { name = name, items = {}, start = GetTime(), till = GetTime() + 4 }
 	MuteTabs(true)
 	ears:RegisterEvent("CHAT_MSG_WHISPER")
 	SendChatMessage(".bot altchar listInventory", "SAY")
@@ -133,6 +135,17 @@ ears:SetScript("OnEvent", function(_, event, msg, sender, ...)
 			-- somebody else whispered meanwhile
 			FloatingChatFrameManager_OnEvent(FloatingChatFrameManager, event, msg, sender, ...)
 		end
+	elseif event == "PLAYER_TARGET_CHANGED" then
+		local name = #Z.equips > 0 and UnitName("target")
+		for i = #Z.equips, 1, -1 do
+			local e = Z.equips[i]
+			if not Z:AltHere(e.name) then
+				tremove(Z.equips, i)		-- it went home, there is nothing to check
+			elseif e.told and e.name == name then
+				Z.relist = GetTime() + 0.3
+				ticker:Show()
+			end
+		end
 	elseif event == "TRADE_SHOW" then
 		if Z.give then
 			Z.give.at = GetTime() + 0.5
@@ -146,6 +159,7 @@ ears:SetScript("OnEvent", function(_, event, msg, sender, ...)
 		end
 	end
 end)
+ears:RegisterEvent("PLAYER_TARGET_CHANGED")
 ears:RegisterEvent("TRADE_SHOW")
 ears:RegisterEvent("TRADE_CLOSED")
 
@@ -156,7 +170,13 @@ local function Targeted()
 	Z:Print("Target " .. (Z.bags and Z.bags.name or "your character") .. " first: click its Bags button.")
 end
 
+local function Link(item)
+	local _, link = GetItemInfo(item.id)
+	return (link or "item " .. item.id) .. (item.count > 1 and " x" .. item.count or "")
+end
+
 local function SendGive(item)
+	Z:Print((Z.bags and Z.bags.name or "Your character") .. " puts " .. Link(item) .. " into the trade.")
 	SendChatMessage(".bot altchar tradeItem " .. item.bag .. " " .. item.slot, "SAY")
 end
 
@@ -164,24 +184,65 @@ function Z:GiveItem(item)
 	if not Targeted() then
 		return
 	end
-	if not self.tradeTold then
-		self.tradeTold = true
-		self:Print("The server's bots do not accept trades yet (December 2026), so the item may not get to you.")
-	end
 	if TradeFrame and TradeFrame:IsShown() then
 		SendGive(item)
 	else
-		self.give = { item = item, till = GetTime() + 8, answer = GetTime() + 1 }
-		InitiateTrade("target")
-		ticker:Show()
+		self:OpenTrade(self.bags.name, item)
 	end
+end
+
+-- With the target. item: what the alt puts in, if anything
+function Z:OpenTrade(name, item)
+	if TradeFrame and TradeFrame:IsShown() then
+		return
+	end
+	-- your own character does not answer, a stranger may need some time
+	self.give = { item = item, till = GetTime() + 8, answer = GetTime() + (self:Alt(name) and 1 or 3) }
+	InitiateTrade("target")
+	ticker:Show()
 end
 
 function Z:EquipItem(item)
 	if Targeted() then
 		SendChatMessage(".bot altchar autoEquip " .. item.bag .. " " .. item.slot, "SAY")
+		self.equips[#self.equips + 1] = { name = self.bags.name, item = item, at = GetTime() }
 		self.relist = GetTime() + 1.5
 		ticker:Show()
+	end
+end
+
+-- The server does not say what happened, but the new list of the bags shows it.
+-- start: when that list was asked for. Without a list: it is checked when the alt is the target again
+local function TellEquips(name, items, start)
+	for i = #Z.equips, 1, -1 do
+		local e = Z.equips[i]
+		if not items then
+			if not e.told then
+				e.told = true
+				Z:Print("Asked " .. e.name .. " to equip " .. Link(e.item) .. ", but can't check if it did. Target " .. e.name .. " again to see the result.")
+			end
+		elseif e.name == name and e.at < start then
+			local now
+			for _, item in ipairs(items) do
+				if item.bag == e.item.bag and item.slot == e.item.slot then
+					now = item
+				end
+			end
+			if now and now.id == e.item.id then
+				Z:Print(name .. " did not equip " .. Link(e.item) .. ".")
+			else
+				Z:Print(name .. " equipped " .. Link(e.item) .. (now and ", and took off " .. Link(now) or "") .. ".")
+			end
+			tremove(Z.equips, i)
+		end
+	end
+end
+
+local function Pending(name)
+	for _, e in ipairs(Z.equips) do
+		if e.name == name then
+			return true
+		end
 	end
 end
 
@@ -225,8 +286,9 @@ ticker:SetScript("OnUpdate", function(self)
 			Z.listing = nil
 			ears:UnregisterEvent("CHAT_MSG_WHISPER")
 			MuteTabs(false)
-			if #l.items > 0 or (Z.bags and Z.bags.name == l.name and l.quiet) then
+			if #l.items > 0 or (Z.bags and Z.bags.name == l.name and l.quiet and #Z.bags.items < 2) then
 				Z.bags = { name = l.name, items = l.items }
+				TellEquips(l.name, l.items, l.start)
 			else
 				Z:Print(l.name .. " did not list its bags. It has to be in your party, near you.")
 			end
@@ -244,7 +306,9 @@ ticker:SetScript("OnUpdate", function(self)
 		end
 		if g.at and now >= g.at then
 			Z.give = nil
-			SendGive(g.item)
+			if g.item then
+				SendGive(g.item)
+			end
 		elseif now >= g.till then
 			Z.give = nil
 			Z:Print("The trade window did not open. Go closer.")
@@ -253,11 +317,14 @@ ticker:SetScript("OnUpdate", function(self)
 
 	if Z.relist then
 		busy = true
-		if now >= Z.relist then
+		if now >= Z.relist and not Z.listing then
 			Z.relist = nil
-			if Z.bags and UnitName("target") == Z.bags.name and not Z.listing then
-				Z:ListBags(Z.bags.name)
+			local name = UnitName("target")
+			if name and (Z.bags and Z.bags.name == name or Pending(name)) then
+				Z:ListBags(name)
 				Z.listing.quiet = true
+			else
+				TellEquips()
 			end
 		end
 	end
@@ -271,8 +338,7 @@ ticker:SetScript("OnUpdate", function(self)
 end)
 
 ---------------------------------------------------------------------------
--- The panel beside the window. The Bags buttons are secure (they set the target),
--- so the panel can be opened, closed and rearranged only out of combat.
+-- Summon tab: your other characters, below the bots
 
 local function RowTip(row)
 	local a = row.alt
@@ -281,8 +347,9 @@ local function RowTip(row)
 	end
 	local t = { a.name }
 	if a.other then
-		t[#t + 1] = "The other faction: it cannot be in your party."
-	elseif Z:AltHere(a.name) then
+		t[#t + 1] = "It is of the other faction."
+	end
+	if Z:AltHere(a.name) then
 		t[#t + 1] = "In your party. It is in the Party list too, with its settings."
 	else
 		t[#t + 1] = "Call: brings it to you as a bot. It must not be logged in."
@@ -294,14 +361,14 @@ local function CreateRow(panel, i)
 	local row = CreateFrame("Frame", nil, panel)
 	row:SetWidth(WIDTH - 16)
 	row:SetHeight(24)
-	row:SetPoint("TOPLEFT", 8, -30 - (i - 1) * 26)
+	row:SetPoint("TOPLEFT", 8, -94 - (i - 1) * 26)
 	row:EnableMouse(true)
 	local bg = row:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
 	bg:SetTexture(1, 1, 1, 0.05)
 	row.name = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	row.name:SetPoint("LEFT", 4, 0)
-	row.name:SetWidth(150)
+	row.name:SetWidth(220)
 	row.name:SetHeight(12)
 	row.name:SetJustifyH("LEFT")
 	row.tip = RowTip
@@ -310,8 +377,8 @@ local function CreateRow(panel, i)
 		GameTooltip:Hide()
 	end)
 
-	row.call = MakeButton(row, "Call", 76, 18)
-	row.call:SetPoint("LEFT", 160, 0)
+	row.call = MakeButton(row, "Call", 80, 18)
+	row.call:SetPoint("LEFT", 230, 0)
 	row.call.tip = function()
 		local name = row.alt and row.alt.name or ""
 		if Z:AltHere(name) then
@@ -321,28 +388,106 @@ local function CreateRow(panel, i)
 	end
 	row.call:SetScript("OnClick", function()
 		local a = row.alt
-		if a.other then
-			Z:Print(a.name .. " is of the other faction.")
-		elseif UnitInParty(a.name) and Z:AltHere(a.name) then
+		if UnitInParty(a.name) and Z:AltHere(a.name) then
 			Z:SendHome(a.name)
 		else
 			Z:CallAlt(a.name)
 		end
 	end)
+	return row
+end
 
-	row.bags = MakeButton(row, "Bags", 70, 18, "SecureActionButtonTemplate")
-	row.bags:SetPoint("LEFT", 240, 0)
-	row.bags:RegisterForClicks("LeftButtonUp")
-	row.bags:SetAttribute("type1", "macro")
-	row.bags.tip = { "Bags", "Shows what it has.", "This targets it." }
-	row.bags:SetScript("PostClick", function()
-		local name = row.alt.name
-		if not Z:AltHere(name) then
-			Z:Print("Call " .. name .. " first.")
+function Z:CreateAltPanel(panel)
+	self.altPanel = panel
+	local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	title:SetPoint("TOPLEFT", 8, -78)
+	title:SetText("Your other characters")
+
+	panel.empty = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	panel.empty:SetPoint("TOPLEFT", 12, -96)
+	panel.empty:SetWidth(WIDTH - 24)
+	panel.empty:SetJustifyH("LEFT")
+	panel.empty:SetTextColor(0.6, 0.6, 0.6)
+	panel.empty:SetText("None known yet on this realm. Log in once with each of them while ZCommand is enabled, and they will be here.")
+
+	panel.rows = {}
+	for i = 1, ROWS do
+		panel.rows[i] = CreateRow(panel, i)
+	end
+end
+
+function Z:RefreshAlts()
+	local panel = self.altPanel
+	if not panel or not panel:IsVisible() then
+		return
+	end
+	local list = self:AltList()
+	local n = min(#list, ROWS)
+	for i, row in ipairs(panel.rows) do
+		local a = list[i]
+		row.alt = a
+		if a then
+			a.other = a.faction and a.faction ~= UnitFactionGroup("player")
+			local c = a.class and RAID_CLASS_COLORS[a.class] or NORMAL_FONT_COLOR
+			row.name:SetText(a.level .. " " .. a.name)
+			row.name:SetTextColor(Z.Light(c))
+			local here = self:AltHere(a.name)
+			row.call.label:SetText(self.calls[a.name] and "Coming..." or self.homes[a.name] and "Leaving..." or here and "Send home" or "Call")
+			row:Show()
 		else
-			Z:ListBags(name)
+			row:Hide()
 		end
+	end
+	if n == 0 then
+		panel.empty:Show()
+	else
+		panel.empty:Hide()
+	end
+	self:SetPageHeight("Summon", 94 + (n == 0 and 34 or n * 26) + 6)
+end
+
+---------------------------------------------------------------------------
+-- Trade tab: the party members, and what your own character has
+
+local function CreateTradeRow(panel, i)
+	local unit = "party" .. i
+	local row = CreateFrame("Frame", nil, panel, "SecureHandlerBaseTemplate")
+	row.unit = unit
+	row:SetAttribute("unit", unit)
+	row:SetWidth(WIDTH - 16)
+	row:SetHeight(24)
+	row:SetPoint("TOPLEFT", 8, -32 - (i - 1) * 26)
+	local bg = row:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetTexture(1, 1, 1, 0.05)
+	row.name = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	row.name:SetPoint("LEFT", 4, 0)
+	row.name:SetWidth(150)
+	row.name:SetHeight(12)
+	row.name:SetJustifyH("LEFT")
+
+	local function Button(text, x, tip, func)
+		local b = MakeButton(row, text, 70, 18, "SecureActionButtonTemplate")
+		b:SetPoint("LEFT", x, 0)
+		b:RegisterForClicks("LeftButtonUp")
+		b:SetAttribute("type1", "target")
+		b:SetAttribute("unit", unit)
+		b.tip = tip
+		b:SetScript("PostClick", function()
+			local name = UnitName(unit)
+			if name and UnitIsUnit("target", unit) then
+				func(name)
+			end
+		end)
+		return b
+	end
+	row.bags = Button("Bags", 166, { "Bags", "Shows what your character has.", "This targets it." }, function(name)
+		Z:ListBags(name)
 	end)
+	row.trade = Button("Trade", 240, { "Trade", "Opens a trade, to give something.", "This targets it." }, function(name)
+		Z:OpenTrade(name)
+	end)
+	RegisterUnitWatch(row)
 	return row
 end
 
@@ -367,7 +512,6 @@ local function CreateSlot(panel, i)
 		GameTooltip:SetHyperlink("item:" .. self.item.id)
 		GameTooltip:AddLine("Left click: put it into a trade with you, the whole stack", 0.4, 0.8, 1)
 		GameTooltip:AddLine("Right click: equip it", 0.4, 0.8, 1)
-		GameTooltip:AddLine("The server's bots do not accept trades yet.", 1, 0.5, 0.3)
 		GameTooltip:Show()
 	end)
 	b:SetScript("OnLeave", function()
@@ -383,31 +527,21 @@ local function CreateSlot(panel, i)
 	return b
 end
 
-function Z:CreateAltPanel()
-	local panel = CreateFrame("Frame", "ZCommandAltFrame", self.win)
-	self.altPanel = panel
-	panel:Hide()
-	panel:SetWidth(WIDTH)
-	panel:SetHeight(258)
-	panel:EnableMouse(true)
-	panel:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-	panel:SetBackdropColor(0.08, 0.08, 0.1, 0.92)
-	panel:SetBackdropBorderColor(0, 0, 0, 1)
-	local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormal")
-	title:SetPoint("TOPLEFT", 8, -8)
-	title:SetText("Your other characters")
-
+function Z:CreateTradePanel(panel)
+	self.tradePanel = panel
 	panel.empty = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	panel.empty:SetPoint("TOPLEFT", 12, -34)
-	panel.empty:SetWidth(WIDTH - 24)
-	panel.empty:SetJustifyH("LEFT")
+	panel.empty:SetPoint("TOPLEFT", 12, -38)
 	panel.empty:SetTextColor(0.6, 0.6, 0.6)
-	panel.empty:SetText("None known yet on this realm. Log in once with each of them while ZCommand is enabled, and they will be here.")
-
+	panel.empty:SetText("Nobody is in your party.")
 	panel.rows = {}
-	for i = 1, ROWS do
-		panel.rows[i] = CreateRow(panel, i)
+	for i = 1, 4 do
+		panel.rows[i] = CreateTradeRow(panel, i)
 	end
+	panel.note = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	panel.note:SetWidth(WIDTH - 20)
+	panel.note:SetJustifyH("LEFT")
+	panel.note:SetTextColor(1, 0.5, 0.3)
+	panel.note:SetText("The server's bots do not accept trades yet.")
 	panel.bagTitle = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
 	panel.slots = {}
 	for i = 1, COLS * LINES do
@@ -419,93 +553,65 @@ function Z:CreateAltPanel()
 		local n = Z.bags and #Z.bags.items or 0
 		local last = max(0, ceil(n / COLS) - LINES)
 		panel.offset = min(last, max(0, panel.offset - delta))
-		Z:RefreshAlts()
+		Z:RefreshTrade()
 	end)
 	panel:RegisterEvent("PLAYER_REGEN_ENABLED")
 	panel:RegisterEvent("GET_ITEM_INFO_RECEIVED")
 	panel:SetScript("OnEvent", function()
-		if panel:IsShown() then
-			Z:RefreshAlts()
+		if panel:IsVisible() then
+			Z:RefreshTrade()
 		end
 	end)
-
-	local open = MakeButton(self.win, "Alts", 60, 18)
-	open:SetPoint("TOPRIGHT", -30, -5)
-	open.tip = { "Your other characters", "Call them as bots, see their bags." }
-	open:SetScript("OnClick", function()
-		if InCombatLockdown() then
-			Z:Print("Your other characters can be opened only out of combat.")
-		elseif panel:IsShown() then
-			panel:Hide()
-		else
-			Z:ShowAlts()
-		end
-	end)
-	self.altButton = open
 end
 
-function Z:ShowAlts()
-	local panel, win = self.altPanel, self.win
-	panel:ClearAllPoints()
-	if (win:GetRight() or 0) + WIDTH + 4 > UIParent:GetRight() then
-		panel:SetPoint("TOPRIGHT", win, "TOPLEFT", -4, 0)
-	else
-		panel:SetPoint("TOPLEFT", win, "TOPRIGHT", 4, 0)
-	end
-	panel:Show()
-	self:RefreshAlts()
-end
-
-function Z:RefreshAlts()
-	local panel = self.altPanel
-	if not panel or not panel:IsShown() then
+function Z:RefreshTrade()
+	local panel = self.tradePanel
+	if not panel or not panel:IsVisible() then
 		return
 	end
+	if self.bags and not self:AltHere(self.bags.name) then
+		self.bags = nil
+	end
+	local bags = self.bags
+	local items = bags and bags.items or {}
+	local lock = InCombatLockdown()
 
-	if not InCombatLockdown() then		-- what the lock does not let in combat
-		local list = self:AltList()
-		local n = min(#list, ROWS)
-		for i, row in ipairs(panel.rows) do
-			local a = list[i]
-			row.alt = a
-			if a then
-				a.other = a.faction and a.faction ~= UnitFactionGroup("player")
-				row.bags:SetAttribute("macrotext", "/targetexact " .. a.name)
-				row:Show()
-			else
-				row:Hide()
+	local n = 0
+	for _, row in ipairs(panel.rows) do
+		local name = UnitName(row.unit)
+		if name then
+			n = n + 1
+			local _, class = UnitClass(row.unit)
+			row.name:SetText(name)
+			row.name:SetTextColor(Z.Light(class and RAID_CLASS_COLORS[class] or NORMAL_FONT_COLOR))
+			if not lock then
+				if self:Alt(name) then
+					row.bags:Show()
+				else
+					row.bags:Hide()		-- only your own character shows its bags
+				end
 			end
 		end
-		if n == 0 then
-			panel.empty:Show()
-		else
-			panel.empty:Hide()
-		end
-		local y = 30 + max(n, 1) * 26 + 6
+	end
+	if n == 0 then
+		panel.empty:Show()
+		panel.note:Hide()
+	else
+		panel.empty:Hide()
+		panel.note:Show()
+	end
+
+	if not lock then
+		local y = 32 + max(n, 1) * 26 + 4
+		panel.note:SetPoint("TOPLEFT", 10, -y)
+		y = y + 18
 		panel.bagTitle:SetPoint("TOPLEFT", 8, -y)
 		for i, b in ipairs(panel.slots) do
 			b:SetPoint("TOPLEFT", 8 + ((i - 1) % COLS) * 31, -y - 16 - floor((i - 1) / COLS) * 31)
 		end
-		panel:SetHeight(max(258, y + 16 + LINES * 31 + 6))
+		self:SetPageHeight("Trade", bags and y + 16 + max(1, min(LINES, ceil(#items / COLS))) * 31 + 6 or y + 4)
 	end
 
-	for _, row in ipairs(panel.rows) do
-		local a = row.alt
-		if a then
-			local c = a.class and RAID_CLASS_COLORS[a.class] or NORMAL_FONT_COLOR
-			row.name:SetText(a.level .. " " .. a.name)
-			row.name:SetTextColor(Z.Light(c))
-			local here = self:AltHere(a.name)
-			row.call.label:SetText(self.calls[a.name] and "Coming..." or self.homes[a.name] and "Leaving..." or here and "Send home" or "Call")
-			local dim = a.other and 0.5 or 1
-			row.call.label:SetTextColor(dim, dim, dim)
-			dim = here and 1 or 0.5
-			row.bags.label:SetTextColor(dim, dim, dim)
-		end
-	end
-
-	local bags = self.bags
-	local items = bags and bags.items or {}
 	panel.offset = min(panel.offset, max(0, ceil(#items / COLS) - LINES))
 	if bags then
 		panel.bagTitle:SetText("Bags of " .. bags.name .. " (" .. #items .. ")" .. (#items > COLS * LINES and " - scroll with the wheel" or ""))
