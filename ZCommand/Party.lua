@@ -213,7 +213,7 @@ local function CreateRow(win, i)
 			local name = UnitName(unit) or ""
 			local on = Z.states[name] and Z.states[name][strlower(what)]
 			if on == nil then
-				return { what .. ": not known yet", "Click: read the settings of this bot.", "This targets the bot." }
+				return { what .. ": not known yet", HINT[what], "Click: turn it on. This targets the bot." }
 			end
 			return { what .. ": " .. (on and "on" or "off"), HINT[what], "Click: turn it " .. (on and "off" or "on") .. ". This targets the bot." }
 		end
@@ -416,32 +416,39 @@ function Z:CreateWindow()
 	-- Dungeon: the whole party, the members, and their spells (Side.lua)
 	page = self.pages.Dungeon
 	Title(page, "Everyone", 8, -32)
-	local attack = MakeButton(page, "Attack", 48, 22)
+	local attack = MakeButton(page, "Attack", 60, 22)
 	attack:SetPoint("TOPLEFT", 8, -46)
 	attack.tip = { "Attack", "Every bot attacks your target." }
 	attack:SetScript("OnClick", function()
 		Z:Attack()
 	end)
-	local pull = MakeButton(page, "Pull", 40, 22)
-	pull:SetPoint("TOPLEFT", 58, -46)
-	pull.tip = { "Pull", "The bots pull your target." }
+	local pull = MakeButton(page, "Pull", 48, 22)
+	pull:SetPoint("TOPLEFT", 71, -46)
+	pull.tip = function()
+		local t = { "Pull", "The tank pulls your target, the others wait for it." }
+		if not Z:HasTank() then
+			t[3] = "There is no tank among the bots now."
+		end
+		return t
+	end
 	pull:SetScript("OnClick", function()
 		Z:Pull()
 	end)
 	self.partyButtons = { Attack = attack, Pull = pull }
-	for i, what in ipairs({ "Follow", "Aggressive", "Flee" }) do
-		local x = 104 + (i - 1) * 74
-		Title(page, what, x, -32)
-		for n, on in ipairs({ true, false }) do
-			local b = MakeButton(page, on and "On" or "Off", 34, 22)
-			b:SetPoint("TOPLEFT", x + (n - 1) * 35, -46)
-			b.label:SetTextColor(on and 0.3 or 1, on and 1 or 0.4, on and 0.3 or 0.4)
-			b.tip = { what .. (on and " on" or " off") .. " for every bot", HINT[what] }
-			b:SetScript("OnClick", function()
-				Z:PartySet(what, on)
-			end)
-			self.partyButtons[what .. (on and "On" or "Off")] = b
+	-- green: on for every member, gray: off
+	for i, t in ipairs({ { "Follow", 122, 62 }, { "Aggressive", 187, 76 }, { "Flee", 266, 56 } }) do
+		local what = t[1]
+		local b = MakeButton(page, what, t[3], 22)
+		b:SetPoint("TOPLEFT", t[2], -46)
+		b.tip = function()
+			local on = Z:PartyState(what)
+			return { what .. " for everyone: " .. (on and "on" or on == nil and "on for some" or "off"), HINT[what],
+				"Click: turn it " .. (on and "off" or "on") .. " for every bot." .. (not on and what ~= "Follow" and " It turns off " .. (what == "Flee" and "Aggressive" or "Flee") .. "." or "") }
 		end
+		b:SetScript("OnClick", function()
+			Z:PartyToggle(what)
+		end)
+		self.partyButtons[what] = b
 	end
 
 	Title(page, "Party members", 8, -76)
@@ -474,6 +481,16 @@ function Z:CreateWindow()
 end
 
 -- Only texts and colors: allowed in combat too
+local function ShowState(b, on)
+	if on then
+		b.bg:SetTexture(0.1, 0.4, 0.1, 1)
+		b.label:SetTextColor(0.6, 1, 0.6)
+	else
+		b.bg:SetTexture(0.22, 0.22, 0.25, 1)
+		b.label:SetTextColor(0.6, 0.6, 0.6)
+	end
+end
+
 function Z:Refresh()
 	if not self.rows then
 		return
@@ -495,18 +512,14 @@ function Z:Refresh()
 			row.name:SetTextColor(Light(c))
 			for what, b in pairs(row.states) do
 				local on = self.states[name] and self.states[name][strlower(what)]
-				if on == nil then
-					b.bg:SetTexture(0.22, 0.22, 0.25, 1)
-					b.label:SetTextColor(0.6, 0.6, 0.6)
-				elseif on then
-					b.bg:SetTexture(0.1, 0.4, 0.1, 1)
-					b.label:SetTextColor(0.6, 1, 0.6)
-				else
-					b.bg:SetTexture(0.4, 0.1, 0.1, 1)
-					b.label:SetTextColor(1, 0.6, 0.6)
-				end
+				ShowState(b, on)
 			end
 		end
+	end
+	local bright = self:HasTank() and 1 or 0.45
+	self.partyButtons.Pull.label:SetTextColor(bright, bright, bright)
+	for what in pairs(HINT) do
+		ShowState(self.partyButtons[what], self:PartyState(what))
 	end
 	if any then
 		self.empty:Hide()

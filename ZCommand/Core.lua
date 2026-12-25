@@ -230,16 +230,43 @@ function Z:Attack()
 	end
 end
 
+-- The tanks do the pull, the others wait for them. A character of yours may have no role set,
+-- so then its class decides.
+local CAN_TANK = { WARRIOR = true, PALADIN = true, DEATHKNIGHT = true, MONK = true, DRUID = true }
+
+function Z:HasTank()
+	for i = 1, 4 do
+		local unit = "party" .. i
+		if UnitExists(unit) then
+			local role = UnitGroupRolesAssigned(unit)
+			local _, class = UnitClass(unit)
+			if role == "TANK" or ((role or "NONE") == "NONE" and CAN_TANK[class or ""]) then
+				return true
+			end
+		end
+	end
+end
+
 function Z:Pull()
-	if self:NeedEnemy() then
+	if not self:HasTank() then
+		self:Print("There is no tank among the bots, so nobody would pull.")
+	elseif self:NeedEnemy() then
 		self:Run({ key = "pull", cmd = self.CMD_PARTY, path = { "Pull" } })
 	end
 end
 
 -- For the whole party: what = "Follow", "Flee" or "Aggressive"
-function Z:PartySet(what, on)
+-- auto: not asked by the player
+function Z:PartySet(what, on, auto)
+	if not auto then
+		for i = #self.queue, 1, -1 do
+			if self.queue[i].auto and self.queue[i].key == what then
+				tremove(self.queue, i)
+			end
+		end
+	end
 	self:Run({
-		key = what, cmd = self.CMD_PARTY, path = { what .. (on and " on" or " off") },
+		auto = auto, silent = auto, key = what, cmd = self.CMD_PARTY, path = { what .. (on and " on" or " off") },
 		done = function()
 			for i = 1, 4 do
 				local name = UnitName("party" .. i)
@@ -252,21 +279,140 @@ function Z:PartySet(what, on)
 	})
 end
 
+-- true: every member has it on, false: nobody, nil: some of them. Second value: is anyone there
+function Z:PartyState(what)
+	local on, off
+	for i = 1, 4 do
+		local name = UnitName("party" .. i)
+		if name then
+			if self.states[name] and self.states[name][strlower(what)] then
+				on = true
+			else
+				off = true
+			end
+		end
+	end
+	if on and off then
+		return nil, true
+	end
+	return on or false, on or off or false
+end
+
+-- These make no sense together: turning on one turns off the other
+local EXCLUDES = { Aggressive = "Flee", Flee = "Aggressive" }
+
+function Z:PartyToggle(what)
+	local now, any = self:PartyState(what)
+	if not any then
+		self:Print("Nobody is in your party.")
+		return
+	end
+	local other = not now and EXCLUDES[what]
+	if other and self:PartyState(other) ~= false then
+		self:PartySet(other, false)
+	end
+	self:PartySet(what, not now)
+end
+
+-- A new bot starts like this. The server can set it without a target only for the whole party,
+-- so if the others have something else, the new one gets the same as they have.
+local DEFAULTS = { { "Follow", true }, { "Aggressive", false }, { "Flee", false } }
+local tries = {}
+local later = CreateFrame("Frame")
+later:Hide()
+
+local function Unset(what)
+	local new, value, mixed
+	for i = 1, 4 do
+		local name = UnitName("party" .. i)
+		if name and name ~= UNKNOWN then
+			local on = Z.states[name] and Z.states[name][strlower(what)]
+			if on == nil then
+				new = new or (tries[name] or 0) < 3
+			elseif value == nil then
+				value = on
+			elseif value ~= on then
+				mixed = true
+			end
+		end
+	end
+	return new and not mixed, value
+end
+
+function Z:CheckNew()
+	for _, d in ipairs(DEFAULTS) do
+		if Unset(d[1]) then
+			if not later:IsShown() then
+				later.at = GetTime() + 2	-- several may come together
+				later:Show()
+			end
+			return
+		end
+	end
+end
+
+later:SetScript("OnUpdate", function(self)
+	if GetTime() < self.at or Z.job or Z.queue[1] or GossipFrame:IsShown() then
+		return
+	end
+	self:Hide()
+	if not UnitIsGroupLeader("player") then
+		return
+	end
+	local sent
+	for _, d in ipairs(DEFAULTS) do
+		local new, value = Unset(d[1])
+		if new then
+			sent = true
+			if value == nil then
+				value = d[2]
+			end
+			Z:PartySet(d[1], value, true)
+		end
+	end
+	if sent then
+		for i = 1, 4 do
+			local name = UnitName("party" .. i)
+			if name then
+				tries[name] = (tries[name] or 0) + 1
+			end
+		end
+		self.at = GetTime() + 5		-- once more, if the server did not answer
+		self:Show()
+	end
+end)
+
+-- The states are kept over a /reload
+function Z:SaveStates()
+	self.db.states = { who = GetRealmName() .. UnitName("player"), at = time(), list = self.states }
+end
+
+function Z:LoadStates()
+	local s = self.db.states
+	if s and s.who == GetRealmName() .. UnitName("player") and time() - s.at < 300 then
+		self.states = s.list
+	end
+	self.db.states = nil
+end
+
 function Z:ReadBot(name)
 	self:Run({ key = "bot" .. name, bot = name, cmd = self.CMD_BOT, path = {} })
 end
 
--- One bot. The first click only reads the states, so nothing is switched blindly.
+-- One bot. Not known yet is shown as off, so then the click turns it on.
 function Z:BotToggle(name, what)
-	local key = strlower(what)
-	local now = self.states[name] and self.states[name][key]
-	if now == nil then
-		self:ReadBot(name)
-		return
+	local now = self.states[name] and self.states[name][strlower(what)]
+	local other = not now and EXCLUDES[what]
+	if other and self.states[name] and self.states[name][strlower(other)] then
+		self:BotSet(name, other, false)
 	end
-	local want = not now
+	self:BotSet(name, what, not now)
+end
+
+function Z:BotSet(name, what, want)
+	local key = strlower(what)
 	self:Run({
-		key = "bot" .. name, bot = name, cmd = self.CMD_BOT, what = what,
+		key = "bot" .. name .. what, bot = name, cmd = self.CMD_BOT, what = what,
 		path = { function(options)
 			for i, text in ipairs(options) do
 				local n, on = self:ParseState(text)
@@ -450,11 +596,13 @@ events:SetScript("OnEvent", function(self, event, name, sender)
 		ZCommandDB = ZCommandDB or {}
 		Z.db = ZCommandDB
 		Z.db.angle = Z.db.angle or 200
+		Z:LoadStates()
 		Z:CreateWindow()
 		Z:CreateMinimapButton()
 		self:RegisterEvent("GROUP_ROSTER_UPDATE")
 		self:RegisterEvent("CHAT_MSG_SAY")
 		self:RegisterEvent("UNIT_NAME_UPDATE")
+		self:RegisterEvent("PLAYER_ROLES_ASSIGNED")
 		self:RegisterEvent("PLAYER_ENTERING_WORLD")
 		self:RegisterEvent("PLAYER_LOGOUT")
 		self:RegisterEvent("PLAYER_XP_UPDATE")
@@ -464,21 +612,32 @@ events:SetScript("OnEvent", function(self, event, name, sender)
 		Z.remembered = Z:RememberMe(not Z.remembered) or Z.remembered
 	elseif event == "PLAYER_LOGOUT" or event == "PLAYER_XP_UPDATE" then
 		Z:RememberMe()
+		if event == "PLAYER_LOGOUT" then
+			Z:SaveStates()
+		end
 		return
 	elseif event == "GROUP_ROSTER_UPDATE" then
 		-- who left loses its states: when it comes back, it starts again
-		local here = {}
+		local here, count = {}, 0
 		for i = 1, 4 do
 			local n = UnitName("party" .. i)
-			if n then
+			if n and n ~= UNKNOWN then
 				here[n] = true
+				count = count + 1
 			end
 		end
-		for n in pairs(Z.states) do
-			if not here[n] then
-				Z.states[n] = nil
+		if count >= min(GetNumGroupMembers() - 1, 4) then	-- after a loading screen the names may come later
+			for _, t in ipairs({ Z.states, tries }) do
+				for n in pairs(t) do
+					if not here[n] then
+						t[n] = nil
+					end
+				end
 			end
 		end
+		Z:CheckNew()
+	elseif event == "UNIT_NAME_UPDATE" then
+		Z:CheckNew()
 	end
 	Z:Refresh()
 end)

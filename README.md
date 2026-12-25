@@ -21,17 +21,20 @@ One window with four tabs. **Dungeon** is the one to leave open; the window reme
 
 ### Dungeon
 **Everyone**
-- **Attack**: every bot attacks your target. **Pull**: the bots pull your target.
-- **Follow**, **Aggressive**, **Flee**: On / Off for all your bots at once.
+- **Attack**: every bot attacks your target. **Pull**: the tank pulls your target and the others wait for it, so it needs a tank among the bots.
+- **Follow**, **Aggressive**, **Flee**: a switch for all your bots at once. Green: on for everyone, gray: off, or on for some of them only.
+- Turning on Aggressive turns off Flee, and the other way round.
 
 **Party members**: one line for each
 
 | Button | Action |
 | --- | --- |
 | Name | Target it, and read its settings if it is a bot |
-| Aggro, Follow, Flee | Green: on, red: off, gray: not known yet. Click to change (a gray one is only read first). |
+| Aggro, Follow, Flee | Green: on, gray: off. Click to change. |
 | ... | The server's own window for the bot: talents, attack target, crowd control target |
 | X | Remove from the party, after a confirmation. One of your own characters is logged out too. |
+
+A new bot starts with Follow on, Aggressive and Flee off, if you are the party leader. If your other bots all have something else set, the new one gets the same.
 
 **Spells**: what you may want to ask from a bot, and it does not decide on its own. Only those are shown that the bots in your party already have at their level.
 - Warlock: Soulstone (on the healer), Soulwell, Ritual of Summoning
