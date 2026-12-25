@@ -158,13 +158,14 @@ ears:SetScript("OnEvent", function(_, event, msg, who)
 	if event == "CHAT_MSG_WHISPER" and (who or ""):match("^[^%-]+") ~= ears.from then
 		return
 	end
-	Write("HEARD", event:sub(10) .. " " .. tostring(who) .. ": " .. tostring(msg))
+	Write("HEARD", event:gsub("^CHAT_MSG_", "") .. " " .. tostring(who) .. ": " .. tostring(msg))
 end)
 function T.listen(seconds, func, from)
 	ears.from = from	-- whispers are written down only from this character
 	if from then
 		ears:RegisterEvent("CHAT_MSG_WHISPER")
 		ears:RegisterEvent("CHAT_MSG_SYSTEM")
+		ears:RegisterEvent("UI_ERROR_MESSAGE")
 	end
 	ears:RegisterEvent("CHAT_MSG_SAY")
 	ears:RegisterEvent("CHAT_MSG_PARTY")

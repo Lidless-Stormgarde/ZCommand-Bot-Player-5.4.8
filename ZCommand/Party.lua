@@ -48,6 +48,7 @@ local function MakeButton(parent, text, w, h, template)
 end
 
 Z.MakeButton = MakeButton
+Z.Tooltip = Tooltip
 
 local function Title(parent, text, x, y)
 	local f = parent:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
@@ -73,6 +74,8 @@ end
 local function Light(color)
 	return 0.35 + color.r * 0.65, 0.35 + color.g * 0.65, 0.35 + color.b * 0.65
 end
+
+Z.Light = Light
 
 local function SpecIcon(token, spec)
 	for classID = 1, GetNumClasses() do
@@ -431,4 +434,5 @@ function Z:Refresh()
 	else
 		self.empty:Show()
 	end
+	self:RefreshAlts()
 end

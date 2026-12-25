@@ -361,7 +361,11 @@ StaticPopupDialogs["ZCOMMAND_REMOVE"] = {
 	button1 = YES,
 	button2 = NO,
 	OnAccept = function(self, name)
-		UninviteUnit(name)
+		if Z:Alt(name) then
+			Z:SendHome(name:match("^[^%-]+"))	-- it would stay in the world without a party
+		else
+			UninviteUnit(name)
+		end
 	end,
 	timeout = 0,
 	whileDead = 1,
@@ -447,6 +451,7 @@ events:SetScript("OnEvent", function(self, event, name, sender)
 		Z.db = ZCommandDB
 		Z.db.angle = Z.db.angle or 200
 		Z:CreateWindow()
+		Z:CreateAltPanel()
 		Z:CreateMinimapButton()
 		self:RegisterEvent("GROUP_ROSTER_UPDATE")
 		self:RegisterEvent("CHAT_MSG_SAY")
