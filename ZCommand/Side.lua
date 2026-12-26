@@ -229,7 +229,7 @@ function Z:RefreshSpells()
 			members = members + 1
 		end
 	end
-	local y = 92 + max(members, 1) * 26 + 4
+	local y = 136 + max(members, 1) * 26 + 4
 	self.spellTitle:SetPoint("TOPLEFT", 8, -y)
 	for i, b in ipairs(self.spellIcons) do
 		local s = list[i]

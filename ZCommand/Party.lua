@@ -3,7 +3,7 @@ local ADDON, Z = ...
 
 local WIDTH = 330
 -- the window is one tab at a time; Dungeon is the one to leave open
-local TABS = { "Summon", "Dungeon", "Trade", "Player" }
+local TABS = { "Summon", "Dungeon", "Trade", "Player", "Help" }
 local DUNGEON = 2
 Z.pages = {}
 local STATES = { "Aggressive", "Follow", "Flee" }
@@ -177,7 +177,7 @@ local function CreateRow(win, i)
 	row.unit = unit
 	row:SetWidth(WIDTH - 16)
 	row:SetHeight(24)
-	row:SetPoint("TOPLEFT", 8, -92 - (i - 1) * 26)
+	row:SetPoint("TOPLEFT", 8, -136 - (i - 1) * 26)
 	row:RegisterForClicks("LeftButtonUp")
 	row:SetAttribute("unit", unit)
 	row:SetAttribute("type1", "target")
@@ -185,8 +185,13 @@ local function CreateRow(win, i)
 	bg:SetAllPoints()
 	bg:SetTexture(1, 1, 1, 0.05)
 	row.name = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
-	row.name:SetPoint("LEFT", 4, 0)
-	row.name:SetWidth(108)
+	row.role = row:CreateTexture(nil, "ARTWORK")
+	row.role:SetPoint("LEFT", 2, 0)
+	row.role:SetWidth(15)
+	row.role:SetHeight(15)
+	row.role:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES")
+	row.name:SetPoint("LEFT", 19, 0)
+	row.name:SetWidth(76)
 	row.name:SetHeight(12)
 	row.name:SetJustifyH("LEFT")
 	row.tip = { "Click: target", "If it is a bot, its settings are read too." }
@@ -204,7 +209,7 @@ local function CreateRow(win, i)
 	row.states = {}
 	for n, what in ipairs(STATES) do
 		local b = MakeButton(row, what == "Aggressive" and "Aggro" or what, 44, 18, "SecureActionButtonTemplate")
-		b:SetPoint("LEFT", 114 + (n - 1) * 46, 0)
+		b:SetPoint("LEFT", 96 + (n - 1) * 46, 0)
 		b:RegisterForClicks("LeftButtonUp")
 		b:SetAttribute("type1", "target")
 		b:SetAttribute("unit", unit)
@@ -226,8 +231,11 @@ local function CreateRow(win, i)
 		row.states[what] = b
 	end
 
+	row.group = Z:CreateGroupButton(row, unit)
+	row.group:SetPoint("LEFT", 235, 0)
+
 	local more = MakeButton(row, "...", 24, 18, "SecureActionButtonTemplate")
-	more:SetPoint("LEFT", 252, 0)
+	more:SetPoint("LEFT", 260, 0)
 	more:RegisterForClicks("LeftButtonUp")
 	more:SetAttribute("type1", "target")
 	more:SetAttribute("unit", unit)
@@ -240,7 +248,7 @@ local function CreateRow(win, i)
 	end)
 
 	local x = MakeButton(row, "X", 24, 18)
-	x:SetPoint("LEFT", 280, 0)
+	x:SetPoint("LEFT", 287, 0)
 	x.label:SetTextColor(1, 0.3, 0.3)
 	x.tip = { "Remove from the party", "Asks before it does it." }
 	x:SetScript("OnClick", function()
@@ -298,8 +306,8 @@ function Z:CreateTabs()
 	self.tabs = {}
 	for i, name in ipairs(TABS) do
 		-- secure, so the tabs work in combat too
-		local tab = MakeButton(win, name, 70, 20, "SecureHandlerClickTemplate")
-		tab:SetPoint("TOPLEFT", 8 + (i - 1) * 73, -5)
+		local tab = MakeButton(win, name, 56, 20, "SecureHandlerClickTemplate")
+		tab:SetPoint("TOPLEFT", 8 + (i - 1) * 58, -5)
 		SecureHandlerSetFrameRef(tab, "win", win)
 		for n in ipairs(TABS) do
 			SecureHandlerSetFrameRef(tab, "page" .. n, self.pages[n])
@@ -307,7 +315,7 @@ function Z:CreateTabs()
 		tab:SetAttribute("tab", i)
 		tab:SetAttribute("_onclick", [[
 			local mine = self:GetAttribute("tab")
-			for i = 1, 4 do
+			for i = 1, 5 do
 				local page = self:GetFrameRef("page" .. i)
 				if i == mine then
 					page:Show()
@@ -427,7 +435,7 @@ function Z:CreateWindow()
 	pull.tip = function()
 		local t = { "Pull", "The tank pulls your target, the others wait for it." }
 		if not Z:HasTank() then
-			t[3] = "There is no tank among the bots now."
+			t[3] = "There is no living member with the tank role now. A role can be set with a right click on the portrait."
 		end
 		return t
 	end
@@ -451,8 +459,11 @@ function Z:CreateWindow()
 		self.partyButtons[what] = b
 	end
 
-	Title(page, "Party members", 8, -76)
-	self.empty = Title(page, "Nobody is in your party.", 12, -98)
+	Title(page, "Send the DPS to your target", 8, -76)
+	self:CreateSendButtons(page, -90)
+
+	Title(page, "Party members", 8, -120)
+	self.empty = Title(page, "Nobody is in your party.", 12, -142)
 	self.empty:SetTextColor(0.6, 0.6, 0.6)
 	self.rows = {}
 	for i = 1, 4 do
@@ -463,6 +474,7 @@ function Z:CreateWindow()
 	self:CreateTradePanel(self.pages.Trade)
 	self:CreateSpellIcons(self.pages.Dungeon)
 	self:CreatePlayerPanel(self.pages.Player)
+	self:CreateHelpPanel(self.pages.Help)
 	self.pages[self.pages[self.db.page] and self.db.page or DUNGEON]:Show()
 
 	win:SetScript("OnShow", function()
@@ -510,14 +522,24 @@ function Z:Refresh()
 			local level = UnitLevel(row.unit) or 0
 			row.name:SetText((level > 0 and level .. " " or "") .. name)
 			row.name:SetTextColor(Light(c))
+			local role = UnitGroupRolesAssigned(row.unit)
+			if role == "TANK" or role == "HEALER" or role == "DAMAGER" then
+				row.role:SetTexCoord(GetTexCoordsForRoleSmallCircle(role))
+				row.role:Show()
+			else
+				row.role:Hide()
+			end
+			self:RefreshGroupButton(row)
 			for what, b in pairs(row.states) do
 				local on = self.states[name] and self.states[name][strlower(what)]
 				ShowState(b, on)
 			end
 		end
 	end
-	local bright = self:HasTank() and 1 or 0.45
+	self.tankThere = self:HasTank()
+	local bright = self.tankThere and 1 or 0.45
 	self.partyButtons.Pull.label:SetTextColor(bright, bright, bright)
+	ShowState(self.autoButton, self.db.autoMark ~= false)
 	for what in pairs(HINT) do
 		ShowState(self.partyButtons[what], self:PartyState(what))
 	end

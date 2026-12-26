@@ -74,6 +74,11 @@ function Z:LearnFrom(options, job)
 				self.states[job.bot] = self.states[job.bot] or {}
 				self.states[job.bot][name] = on
 			end
+			local symbol = strlower(text):match("^symbol: (%a+)%s*%(active%)$")
+			if symbol then
+				self.states[job.bot] = self.states[job.bot] or {}
+				self.states[job.bot].symbol = symbol ~= "none" and symbol or nil
+			end
 		end
 	end
 end
@@ -141,7 +146,7 @@ local function Start(job)
 		end
 		return
 	end
-	if job.bot and UnitName("target") ~= job.bot then
+	if job.bot and not job.sent and UnitName("target") ~= job.bot then
 		Z:Print("The target changed, nothing was sent. " .. job.bot .. " has to be your target.")
 		return
 	end
@@ -151,7 +156,20 @@ local function Start(job)
 	HideGossip(true)
 	runner:RegisterEvent("GOSSIP_SHOW")
 	runner:RegisterEvent("GOSSIP_CLOSED")
-	SendChatMessage(job.cmd, "SAY")
+	if not job.sent then
+		SendChatMessage(job.cmd, "SAY")
+	end
+end
+
+-- a job whose command was sent already
+function Z:RunSent(job)
+	if self.job then
+		self:Print("Busy, click again in a second.")
+		return
+	end
+	job.sent = true
+	Start(job)
+	runner:Show()
 end
 
 runner:Hide()
@@ -230,26 +248,22 @@ function Z:Attack()
 	end
 end
 
--- The tanks do the pull, the others wait for them. A character of yours may have no role set,
--- so then its class decides.
-local CAN_TANK = { WARRIOR = true, PALADIN = true, DEATHKNIGHT = true, MONK = true, DRUID = true }
-
+-- The server lets only the tank pull, the others wait for it. So there has to be one with the
+-- tank role (you can set it for your own characters: right click on the portrait), alive and online.
 function Z:HasTank()
-	for i = 1, 4 do
-		local unit = "party" .. i
-		if UnitExists(unit) then
-			local role = UnitGroupRolesAssigned(unit)
-			local _, class = UnitClass(unit)
-			if role == "TANK" or ((role or "NONE") == "NONE" and CAN_TANK[class or ""]) then
-				return true
-			end
+	for i = 0, 4 do
+		local unit = i == 0 and "player" or "party" .. i
+		if GetNumGroupMembers() > 0 and UnitExists(unit) and UnitGroupRolesAssigned(unit) == "TANK"
+			and UnitIsConnected(unit) and not UnitIsDeadOrGhost(unit) then
+			return true
 		end
 	end
+	return false
 end
 
 function Z:Pull()
 	if not self:HasTank() then
-		self:Print("There is no tank among the bots, so nobody would pull.")
+		self:Print("There is no living tank in your party, so nobody would pull. A role can be set with a right click on the portrait.")
 	elseif self:NeedEnemy() then
 		self:Run({ key = "pull", cmd = self.CMD_PARTY, path = { "Pull" } })
 	end
@@ -429,6 +443,23 @@ function Z:BotSet(name, what, want)
 	})
 end
 
+-- The raid mark a bot goes for (Marks.lua). The menu was asked for already, by a secure macro.
+function Z:SetSymbol(name, symbol)
+	self:RunSent({
+		bot = name, cmd = self.CMD_BOT, what = "Symbol: " .. symbol,
+		path = { "Set attack target", function(options)
+			if self:FindOption(options, "Symbol: " .. symbol .. " (active)") then
+				return nil
+			end
+			return self:FindOption(options, "Symbol: " .. symbol) or -1
+		end },
+		done = function()
+			self.states[name] = self.states[name] or {}
+			self.states[name].symbol = symbol ~= "none" and symbol or nil
+		end,
+	})
+end
+
 -- The server's own window for the bot, visible
 function Z:BotMenu(name)
 	if UnitName("target") == name then
@@ -603,9 +634,18 @@ events:SetScript("OnEvent", function(self, event, name, sender)
 		self:RegisterEvent("CHAT_MSG_SAY")
 		self:RegisterEvent("UNIT_NAME_UPDATE")
 		self:RegisterEvent("PLAYER_ROLES_ASSIGNED")
+		self:RegisterEvent("UNIT_HEALTH")
+		self:RegisterEvent("UNIT_CONNECTION")
 		self:RegisterEvent("PLAYER_ENTERING_WORLD")
 		self:RegisterEvent("PLAYER_LOGOUT")
 		self:RegisterEvent("PLAYER_XP_UPDATE")
+		return
+	end
+	if event == "UNIT_HEALTH" or event == "UNIT_CONNECTION" then
+		-- the tank died or came back: only the Pull button changes
+		if Z:HasTank() ~= Z.tankThere then
+			Z:Refresh()
+		end
 		return
 	end
 	if event == "PLAYER_ENTERING_WORLD" then

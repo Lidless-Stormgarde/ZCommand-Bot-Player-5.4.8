@@ -384,7 +384,7 @@ local function CreateRow(panel, i)
 		if Z:AltHere(name) then
 			return { "Send home", "Logs it out and takes it out of the party." }
 		end
-		return { "Call", "Brings " .. name .. " to you and into the party, as a bot." }
+		return { "Call", "Brings " .. name .. " to you and into the party, as a bot.", "It does not go back to where it was: next time you log in with it, it is here." }
 	end
 	row.call:SetScript("OnClick", function()
 		local a = row.alt

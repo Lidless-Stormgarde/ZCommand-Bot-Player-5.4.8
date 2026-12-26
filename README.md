@@ -12,25 +12,37 @@ Manage your playerbots with buttons instead of typing `.bot` commands. Made for 
 
 ## The window
 
-One window with four tabs. **Dungeon** is the one to leave open; the window remembers the last tab, and the tabs work in combat too.
+One window with five tabs, the last one is **Help** with all of this in short. **Dungeon** is the one to leave open; the window remembers the last tab, and the tabs work in combat too.
 
 ### Summon
 - **+ Tank**, **+ DPS**, **+ Healer**: left click adds a bot of any class, right click lets you choose the class and the spec. The list comes from the server.
 - **Gear**: PvE or PvP gear for the bots you add.
-- **Your other characters**: **Call** brings one to you as a bot and invites it into the party, **Send home** logs it out and takes it out of the party. A character gets into the list when you log in with it once while ZCommand is enabled.
+- **Your other characters**: **Call** brings one to you as a bot and invites it into the party, **Send home** logs it out and takes it out of the party. It does not go back to where it was: when you log in with it, it is where the bot was left. A character gets into the list when you log in with it once while ZCommand is enabled.
 
 ### Dungeon
 **Everyone**
-- **Attack**: every bot attacks your target. **Pull**: the tank pulls your target and the others wait for it, so it needs a tank among the bots.
+- **Attack**: every bot attacks your target. **Pull**: the tank pulls your target and the others wait for it, so it needs a living member with the tank role. You can set a role with a right click on the portrait.
 - **Follow**, **Aggressive**, **Flee**: a switch for all your bots at once. Green: on for everyone, gray: off, or on for some of them only.
 - Turning on Aggressive turns off Flee, and the other way round.
 
-**Party members**: one line for each
+**Send the DPS to your target**: for bosses with adds
+
+Put each DPS in a group with the small button in its row, before the fight. Then in the fight:
+- **Cross**, **Triangle**: that group goes to your target and stays on it, the others stay where they are.
+- **Both**: both groups go to your target, one after the other. It takes a few seconds, and the enemy gets a skull at the end.
+- **Auto next**: when the enemy a group was sent to dies, the group goes to the next one with the same name. The addon sees an enemy only if it is under your mouse or somebody in the party has it as a target, so move the mouse over the adds.
+- **Back to the boss**: target it and press the same button. Attack is not enough for a bot that has a living enemy already.
+- **With a key** the bots go to the enemy under your mouse, and your target does not change: Key Bindings → ZCommand.
+
+It uses the raid marks: the bots go for their own mark in a fight. They do not start a fight because of a mark, for that use Attack or Pull.
+
+**Party members**: one line for each, with the role before the name
 
 | Button | Action |
 | --- | --- |
 | Name | Target it, and read its settings if it is a bot |
 | Aggro, Follow, Flee | Green: on, gray: off. Click to change. |
+| Cross / triangle | The group of a DPS. Left click changes it, right click takes the bot out of the groups. Your target stays. |
 | ... | The server's own window for the bot: talents, attack target, crowd control target |
 | X | Remove from the party, after a confirmation. One of your own characters is logged out too. |
 
@@ -57,6 +69,7 @@ Right click casts on your target instead, where the spell needs one. Your target
 
 ## Good to know
 
+- **There is no way to stop an attack**: the server has no command for it, the bots fight until the target is dead. Do not send them on a training dummy, only removing them from the party helps there.
 - Changing the settings of one bot, Bags and Trade **target that bot**, because the server works on your target. The buttons for everyone do not change your target.
 - **In combat** the window can only be opened and closed with a key: set it in Key Bindings → ZCommand. You can also leave the window open.
 - If a conversation window is open, close it first: the addon uses the same kind of window in the background.
@@ -72,7 +85,7 @@ Right click casts on your target instead, where the spell needs one. Your target
 
 ## Tested
 
-Played on Stormgarde with a level 10 character, up to 3 bots, and a level 18 character called as a bot. Most of the spells were not tried yet, because they need higher level bots: casting was tested with Blink and Power Word: Shield. PvP gear, Stop combat, Unstuck, and the key binding and the tabs in combat were not tried in the game yet either. Reports are welcome.
+Played on Stormgarde with low level characters, up to 3 bots, and a character called as a bot. That a bot goes for its mark and stays there was tested on training dummies; the Both and Auto next buttons were tested in simulation only. Most of the spells were not tried yet, because they need higher level bots: casting was tested with Blink and Power Word: Shield. PvP gear, Stop combat, Unstuck, and the key binding and the tabs in combat were not tried in the game yet either. Reports are welcome.
 
 ## Credits
 

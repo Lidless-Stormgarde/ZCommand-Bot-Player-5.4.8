@@ -1,4 +1,13 @@
 <Bindings>
 	<Binding name="CLICK ZCommandToggle:LeftButton" header="ZCOMMAND">
 	</Binding>
+	<Binding name="ZCOMMAND_MARK1">
+		ZCommand_Mark(1)
+	</Binding>
+	<Binding name="ZCOMMAND_MARK2">
+		ZCommand_Mark(2)
+	</Binding>
+	<Binding name="ZCOMMAND_MARK3">
+		ZCommand_Mark(3)
+	</Binding>
 </Bindings>
