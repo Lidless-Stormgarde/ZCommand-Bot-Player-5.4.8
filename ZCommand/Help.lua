@@ -24,7 +24,7 @@ local TEXT = {
 	{ "Your own characters",
 		"Log in once with each of them while ZCommand is enabled, then they are on the Summon tab.",
 		"Call brings one to you as a bot, Send home logs it out. It must not be logged in, and you have to be the party leader.",
-		"A called character does not go back to where it was. When you log in with it, it is where the bot was left.",
+		"Where it is when you log in with it: after Send home, where you called it. If you just log out without Send home, it is back where it was before.",
 		"Trade tab, Bags: what it has. Right click an item: equip it, the chat tells the result. Left click: put it into a trade." },
 	{ "New bots",
 		"They start with Follow on, Aggressive and Flee off, if you are the leader. If the others all have something else set, the new one gets the same." },

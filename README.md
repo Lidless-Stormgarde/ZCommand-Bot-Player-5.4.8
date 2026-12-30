@@ -17,7 +17,7 @@ One window with five tabs, the last one is **Help** with all of this in short. *
 ### Summon
 - **+ Tank**, **+ DPS**, **+ Healer**: left click adds a bot of any class, right click lets you choose the class and the spec. The list comes from the server.
 - **Gear**: PvE or PvP gear for the bots you add.
-- **Your other characters**: **Call** brings one to you as a bot and invites it into the party, **Send home** logs it out and takes it out of the party. It does not go back to where it was: when you log in with it, it is where the bot was left. A character gets into the list when you log in with it once while ZCommand is enabled.
+- **Your other characters**: **Call** brings one to you as a bot and invites it into the party, **Send home** logs it out and takes it out of the party. After **Send home** the character stays where you called it; if you just log out instead, it is back where it was before. A character gets into the list when you log in with it once while ZCommand is enabled.
 
 ### Dungeon
 **Everyone**

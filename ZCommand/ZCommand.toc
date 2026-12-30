@@ -2,7 +2,7 @@
 ## Title: ZCommand
 ## Notes: Manage your Stormgarde playerbots with buttons instead of .bot commands
 ## Author: Lidless
-## Version: 5.4.8-0.26
+## Version: 5.4.8-0.27
 ## SavedVariables: ZCommandDB
 
 Core.lua
