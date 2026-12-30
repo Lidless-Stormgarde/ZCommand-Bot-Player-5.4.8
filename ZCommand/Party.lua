@@ -2,9 +2,9 @@
 local ADDON, Z = ...
 
 local WIDTH = 330
--- the window is one tab at a time; Dungeon is the one to leave open
-local TABS = { "Summon", "Dungeon", "Trade", "Player", "Help" }
-local DUNGEON = 2
+-- the window is one tab at a time; Command is the one to leave open
+local TABS = { "Summon", "Command", "Trade", "Player", "Help" }
+local COMMAND = 2
 Z.pages = {}
 local STATES = { "Aggressive", "Follow", "Flee" }
 local HINT = {
@@ -421,8 +421,8 @@ function Z:CreateWindow()
 	end)
 	self.gearButton = gear
 
-	-- Dungeon: the whole party, the members, and their spells (Side.lua)
-	page = self.pages.Dungeon
+	-- Command: the whole party, the members, and their spells (Side.lua)
+	page = self.pages.Command
 	Title(page, "Everyone", 8, -32)
 	local attack = MakeButton(page, "Attack", 60, 22)
 	attack:SetPoint("TOPLEFT", 8, -46)
@@ -472,10 +472,10 @@ function Z:CreateWindow()
 
 	self:CreateAltPanel(self.pages.Summon)
 	self:CreateTradePanel(self.pages.Trade)
-	self:CreateSpellIcons(self.pages.Dungeon)
+	self:CreateSpellIcons(self.pages.Command)
 	self:CreatePlayerPanel(self.pages.Player)
 	self:CreateHelpPanel(self.pages.Help)
-	self.pages[self.pages[self.db.page] and self.db.page or DUNGEON]:Show()
+	self.pages[self.pages[self.db.page] and self.db.page or COMMAND]:Show()
 
 	win:SetScript("OnShow", function()
 		Z:AnchorWindow()

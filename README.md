@@ -12,14 +12,14 @@ Manage your playerbots with buttons instead of typing `.bot` commands. Made for 
 
 ## The window
 
-One window with five tabs, the last one is **Help** with all of this in short. **Dungeon** is the one to leave open; the window remembers the last tab, and the tabs work in combat too.
+One window with five tabs, the last one is **Help** with all of this in short. **Command** is the one to leave open, in dungeons, scenarios and out in the world; the window remembers the last tab, and the tabs work in combat too.
 
 ### Summon
 - **+ Tank**, **+ DPS**, **+ Healer**: left click adds a bot of any class, right click lets you choose the class and the spec. The list comes from the server.
 - **Gear**: PvE or PvP gear for the bots you add.
 - **Your other characters**: **Call** brings one to you as a bot and invites it into the party, **Send home** logs it out and takes it out of the party. After **Send home** the character stays where you called it; if you just log out instead, it is back where it was before. A character gets into the list when you log in with it once while ZCommand is enabled.
 
-### Dungeon
+### Command
 **Everyone**
 - **Attack**: every bot attacks your target. **Pull**: the tank pulls your target and the others wait for it, so it needs a living member with the tank role. You can set a role with a right click on the portrait.
 - **Follow**, **Aggressive**, **Flee**: a switch for all your bots at once. Green: on for everyone, gray: off, or on for some of them only.

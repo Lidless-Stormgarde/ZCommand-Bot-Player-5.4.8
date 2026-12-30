@@ -1,4 +1,4 @@
--- ZCommand: the Player tab, and the spells of the bots on the Dungeon tab
+-- ZCommand: the Player tab, and the spells of the bots on the Command tab
 local ADDON, Z = ...
 
 local WIDTH = 330
@@ -243,9 +243,9 @@ function Z:RefreshSpells()
 	local lines = ceil(min(#list, ICONS) / COLS)
 	if lines > 0 then
 		self.spellTitle:Show()
-		self:SetPageHeight("Dungeon", y + 15 + lines * 31 + 5)
+		self:SetPageHeight("Command", y + 15 + lines * 31 + 5)
 	else
 		self.spellTitle:Hide()
-		self:SetPageHeight("Dungeon", y + 2)
+		self:SetPageHeight("Command", y + 2)
 	end
 end

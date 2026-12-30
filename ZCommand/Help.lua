@@ -4,8 +4,8 @@ local ADDON, Z = ...
 local TEXT = {
 	{ "Quick start",
 		"1. Summon tab: add a tank, a healer and DPS, or call your own characters.",
-		"2. Dungeon tab: put your DPS in a group with the small button in their row.",
-		"3. Leave the Dungeon tab open, everything you need in a fight is there." },
+		"2. Command tab: put your DPS in a group with the small button in their row.",
+		"3. Leave the Command tab open, everything you need in a fight is there, in dungeons, scenarios and out in the world." },
 	{ "In a fight",
 		"Attack: every bot attacks your target.",
 		"Pull: the tank pulls your target, the others wait for it. It needs a living member with the tank role. You can set a role with a right click on the portrait.",
