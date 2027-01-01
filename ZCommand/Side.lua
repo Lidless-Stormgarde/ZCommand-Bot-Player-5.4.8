@@ -1,7 +1,7 @@
 -- ZCommand: the Player tab, and the spells of the bots on the Command tab
 local ADDON, Z = ...
 
-local WIDTH = 330
+local WIDTH = 397
 local MakeButton = Z.MakeButton
 
 ---------------------------------------------------------------------------
@@ -71,7 +71,7 @@ local SPELLS = {
 	MONK = { { 115178, "dead", true } },
 }
 Z.SPELLS = SPELLS
-local ICONS, COLS = 20, 10
+local ICONS, COLS = 24, 12
 
 local WHO = {
 	self = "Left click: casts it.",

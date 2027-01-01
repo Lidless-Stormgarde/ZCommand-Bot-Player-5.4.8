@@ -9,6 +9,7 @@ local TEXT = {
 	{ "In a fight",
 		"Attack: every bot attacks your target.",
 		"Pull: the tank pulls your target, the others wait for it. It needs a living member with the tank role. You can set a role with a right click on the portrait.",
+		"Call back: calls every bot back from the fight. A right click on the name of a bot calls back only that one. Follow has to be on, and sometimes you have to walk farther away before they come.",
 		"Follow, Aggressive, Flee: green is on, gray is off. The top row is for everyone, the row of a bot only for that bot. Aggressive and Flee turn each other off." },
 	{ "Sending the DPS to the adds",
 		"Before the fight: click the group button of each DPS, the small one before the \"...\" button. The first click puts it in the cross group, the next one in the triangle group. Your target does not change.",
@@ -29,7 +30,6 @@ local TEXT = {
 	{ "New bots",
 		"They start with Follow on, Aggressive and Flee off, if you are the leader. If the others all have something else set, the new one gets the same." },
 	{ "What the server does not let",
-		"There is no way to stop an attack: they fight until the target is dead. Do not send them on a training dummy, only removing them (X) helps there.",
 		"The bots do not accept trades yet.",
 		"Cross, Triangle and Both work only in a fight, they do not start one. Use Attack or Pull for that.",
 		"Settings of one bot, Bags and Trade target that bot. The top rows and the group buttons leave your target alone." },
@@ -44,7 +44,7 @@ function Z:CreateHelpPanel(page)
 	scroll:SetPoint("TOPLEFT", 8, -32)
 	scroll:SetPoint("BOTTOMRIGHT", -30, 8)
 	local child = CreateFrame("Frame", nil, scroll)
-	child:SetWidth(290)
+	child:SetWidth(357)
 	child:SetHeight(10)
 	scroll:SetScrollChild(child)
 
@@ -52,7 +52,7 @@ function Z:CreateHelpPanel(page)
 	for _, part in ipairs(TEXT) do
 		for i, text in ipairs(part) do
 			local f = child:CreateFontString(nil, "ARTWORK", i == 1 and "GameFontNormal" or "GameFontHighlightSmall")
-			f:SetWidth(288)
+			f:SetWidth(355)
 			f:SetJustifyH("LEFT")
 			f:SetText(text)
 			if last then

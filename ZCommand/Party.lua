@@ -1,7 +1,7 @@
 -- ZCommand: the window
 local ADDON, Z = ...
 
-local WIDTH = 330
+local WIDTH = 397
 -- the window is one tab at a time; Command is the one to leave open
 local TABS = { "Summon", "Command", "Trade", "Player", "Help" }
 local COMMAND = 2
@@ -27,8 +27,8 @@ local function Tooltip(self)
 end
 
 -- A flat button; template: a secure one if it has to set the target
-local function MakeButton(parent, text, w, h, template)
-	local b = CreateFrame("Button", nil, parent, template)
+local function MakeButton(parent, text, w, h, template, name)
+	local b = CreateFrame("Button", name, parent, template)
 	b:SetWidth(w)
 	b:SetHeight(h or 20)
 	b.edge = b:CreateTexture(nil, "BACKGROUND")
@@ -168,6 +168,42 @@ function Z:ShowSpecs(anchor, role, list)
 end
 
 ---------------------------------------------------------------------------
+-- Calling the bots back from a fight: .combatstop works on the target, so a macro
+-- targets the bot, says it, and gives the target back.
+
+local function BackMacro(unit)
+	return "/target " .. unit .. "\n/s .combatstop\n/targetlasttarget"
+end
+
+-- There is no command for the whole party. One hidden button for each member, and the macro of the
+-- visible one presses those that are there: the party can change in combat, a macro can not.
+_G["BINDING_NAME_CLICK ZCommandBack:LeftButton"] = "Call every bot back from the fight"
+local function CreateBackButton(page)
+	local text = {}
+	for i = 1, 4 do
+		local one = CreateFrame("Button", "ZCommandBack" .. i, page, "SecureActionButtonTemplate")
+		one:SetAttribute("type", "macro")
+		one:SetAttribute("macrotext", BackMacro("party" .. i))
+		text[i] = "/click [@party" .. i .. ",help,nodead] ZCommandBack" .. i
+	end
+	local b = MakeButton(page, "Call back", 64, 22, "SecureActionButtonTemplate", "ZCommandBack")
+	b:RegisterForClicks("LeftButtonUp")
+	b:SetAttribute("type1", "macro")
+	b:SetAttribute("macrotext1", table.concat(text, "\n"))
+	b.tip = function()
+		local t = { "Call back", "Calls every bot back from the fight. Walk away from the enemy too, sometimes it works only from farther." }
+		if not Z:PartyState("Follow") then
+			t[#t + 1] = "Turn on Follow, so they come after you."
+		end
+		if Z:PartyState("Aggressive") ~= false then
+			t[#t + 1] = "Turn off Aggressive, or they may attack again on their own."
+		end
+		return t
+	end
+	return b
+end
+
+---------------------------------------------------------------------------
 -- One party member
 
 local function CreateRow(win, i)
@@ -178,9 +214,11 @@ local function CreateRow(win, i)
 	row:SetWidth(WIDTH - 16)
 	row:SetHeight(24)
 	row:SetPoint("TOPLEFT", 8, -136 - (i - 1) * 26)
-	row:RegisterForClicks("LeftButtonUp")
+	row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	row:SetAttribute("unit", unit)
 	row:SetAttribute("type1", "target")
+	row:SetAttribute("type2", "macro")
+	row:SetAttribute("macrotext2", BackMacro(unit))
 	local bg = row:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
 	bg:SetTexture(1, 1, 1, 0.05)
@@ -191,15 +229,18 @@ local function CreateRow(win, i)
 	row.role:SetHeight(15)
 	row.role:SetTexture("Interface\\LFGFrame\\UI-LFG-ICON-PORTRAITROLES")
 	row.name:SetPoint("LEFT", 19, 0)
-	row.name:SetWidth(76)
+	row.name:SetWidth(142)
 	row.name:SetHeight(12)
 	row.name:SetJustifyH("LEFT")
-	row.tip = { "Click: target", "If it is a bot, its settings are read too." }
+	row.tip = { "Left click: target", "If it is a bot, its settings are read too.", "Right click: call this bot back from the fight. Your target does not change." }
 	row:SetScript("OnEnter", Tooltip)
 	row:SetScript("OnLeave", function()
 		GameTooltip:Hide()
 	end)
-	row:SetScript("PostClick", function()
+	row:SetScript("PostClick", function(_, button)
+		if button == "RightButton" then
+			return
+		end
 		local name = UnitName(unit)
 		if name and UnitIsUnit("target", unit) then
 			Z:ReadBot(name)
@@ -209,7 +250,7 @@ local function CreateRow(win, i)
 	row.states = {}
 	for n, what in ipairs(STATES) do
 		local b = MakeButton(row, what == "Aggressive" and "Aggro" or what, 44, 18, "SecureActionButtonTemplate")
-		b:SetPoint("LEFT", 96 + (n - 1) * 46, 0)
+		b:SetPoint("LEFT", 163 + (n - 1) * 46, 0)
 		b:RegisterForClicks("LeftButtonUp")
 		b:SetAttribute("type1", "target")
 		b:SetAttribute("unit", unit)
@@ -232,10 +273,10 @@ local function CreateRow(win, i)
 	end
 
 	row.group = Z:CreateGroupButton(row, unit)
-	row.group:SetPoint("LEFT", 235, 0)
+	row.group:SetPoint("LEFT", 302, 0)
 
 	local more = MakeButton(row, "...", 24, 18, "SecureActionButtonTemplate")
-	more:SetPoint("LEFT", 260, 0)
+	more:SetPoint("LEFT", 327, 0)
 	more:RegisterForClicks("LeftButtonUp")
 	more:SetAttribute("type1", "target")
 	more:SetAttribute("unit", unit)
@@ -248,7 +289,7 @@ local function CreateRow(win, i)
 	end)
 
 	local x = MakeButton(row, "X", 24, 18)
-	x:SetPoint("LEFT", 287, 0)
+	x:SetPoint("LEFT", 354, 0)
 	x.label:SetTextColor(1, 0.3, 0.3)
 	x.tip = { "Remove from the party", "Asks before it does it." }
 	x:SetScript("OnClick", function()
@@ -306,8 +347,8 @@ function Z:CreateTabs()
 	self.tabs = {}
 	for i, name in ipairs(TABS) do
 		-- secure, so the tabs work in combat too
-		local tab = MakeButton(win, name, 56, 20, "SecureHandlerClickTemplate")
-		tab:SetPoint("TOPLEFT", 8 + (i - 1) * 58, -5)
+		local tab = MakeButton(win, name, 68, 20, "SecureHandlerClickTemplate")
+		tab:SetPoint("TOPLEFT", 8 + (i - 1) * 70, -5)
 		SecureHandlerSetFrameRef(tab, "win", win)
 		for n in ipairs(TABS) do
 			SecureHandlerSetFrameRef(tab, "page" .. n, self.pages[n])
@@ -391,8 +432,8 @@ function Z:CreateWindow()
 	Title(page, "Add a bot", 8, -32)
 	self.addButtons = {}
 	for i, role in ipairs({ "Tank", "DPS", "Healer" }) do
-		local b = MakeButton(page, "+ " .. role, 74, 22)
-		b:SetPoint("TOPLEFT", 8 + (i - 1) * 78, -46)
+		local b = MakeButton(page, "+ " .. role, 96, 22)
+		b:SetPoint("TOPLEFT", 8 + (i - 1) * 100, -46)
 		b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		b.tip = { "Add a " .. role .. " bot", "Left click: any class.", "Right click: choose the class and the spec." }
 		b:SetScript("OnClick", function(f, button)
@@ -412,7 +453,7 @@ function Z:CreateWindow()
 		self.addButtons[role] = b
 	end
 	local gear = MakeButton(page, "Gear: ?", 80, 22)
-	gear:SetPoint("TOPLEFT", 242, -46)
+	gear:SetPoint("TOPLEFT", 309, -46)
 	gear.tip = function()
 		return { "Gear of the bots you add", "Now: " .. (Z.pvpGear == nil and "not known yet" or Z.pvpGear and "PvP" or "PvE") .. ".", "Click: change between PvE and PvP." }
 	end
@@ -442,9 +483,11 @@ function Z:CreateWindow()
 	pull:SetScript("OnClick", function()
 		Z:Pull()
 	end)
-	self.partyButtons = { Attack = attack, Pull = pull }
+	local back = CreateBackButton(page)
+	back:SetPoint("TOPLEFT", 122, -46)
+	self.partyButtons = { Attack = attack, Pull = pull, Back = back }
 	-- green: on for every member, gray: off
-	for i, t in ipairs({ { "Follow", 122, 62 }, { "Aggressive", 187, 76 }, { "Flee", 266, 56 } }) do
+	for i, t in ipairs({ { "Follow", 189, 62 }, { "Aggressive", 254, 76 }, { "Flee", 333, 56 } }) do
 		local what = t[1]
 		local b = MakeButton(page, what, t[3], 22)
 		b:SetPoint("TOPLEFT", t[2], -46)

@@ -5,9 +5,9 @@
 -- .bot altchar tradeItem <bag> <slot>, autoEquip <bag> <slot>      of the target
 local ADDON, Z = ...
 
-local WIDTH = 330
+local WIDTH = 397
 local ROWS = 8				-- characters
-local COLS, LINES = 10, 5	-- items
+local COLS, LINES = 12, 5	-- items
 local MakeButton = Z.MakeButton
 
 Z.calls = {}		-- [name] = { start, next }: called, not here yet
@@ -368,7 +368,7 @@ local function CreateRow(panel, i)
 	bg:SetTexture(1, 1, 1, 0.05)
 	row.name = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	row.name:SetPoint("LEFT", 4, 0)
-	row.name:SetWidth(220)
+	row.name:SetWidth(287)
 	row.name:SetHeight(12)
 	row.name:SetJustifyH("LEFT")
 	row.tip = RowTip
@@ -378,7 +378,7 @@ local function CreateRow(panel, i)
 	end)
 
 	row.call = MakeButton(row, "Call", 80, 18)
-	row.call:SetPoint("LEFT", 230, 0)
+	row.call:SetPoint("LEFT", 297, 0)
 	row.call.tip = function()
 		local name = row.alt and row.alt.name or ""
 		if Z:AltHere(name) then
@@ -462,7 +462,7 @@ local function CreateTradeRow(panel, i)
 	bg:SetTexture(1, 1, 1, 0.05)
 	row.name = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	row.name:SetPoint("LEFT", 4, 0)
-	row.name:SetWidth(150)
+	row.name:SetWidth(217)
 	row.name:SetHeight(12)
 	row.name:SetJustifyH("LEFT")
 
@@ -481,10 +481,10 @@ local function CreateTradeRow(panel, i)
 		end)
 		return b
 	end
-	row.bags = Button("Bags", 166, { "Bags", "Shows what your character has.", "This targets it." }, function(name)
+	row.bags = Button("Bags", 233, { "Bags", "Shows what your character has.", "This targets it." }, function(name)
 		Z:ListBags(name)
 	end)
-	row.trade = Button("Trade", 240, { "Trade", "Opens a trade, to give something.", "This targets it." }, function(name)
+	row.trade = Button("Trade", 307, { "Trade", "Opens a trade, to give something.", "This targets it." }, function(name)
 		Z:OpenTrade(name)
 	end)
 	RegisterUnitWatch(row)

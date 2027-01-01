@@ -22,6 +22,7 @@ One window with five tabs, the last one is **Help** with all of this in short. *
 ### Command
 **Everyone**
 - **Attack**: every bot attacks your target. **Pull**: the tank pulls your target and the others wait for it, so it needs a living member with the tank role. You can set a role with a right click on the portrait.
+- **Call back**: calls every bot back from the fight with one click. Follow has to be on, and sometimes you have to walk farther away before they come. Your target does not change. It can be put on a key too: Key Bindings → ZCommand.
 - **Follow**, **Aggressive**, **Flee**: a switch for all your bots at once. Green: on for everyone, gray: off, or on for some of them only.
 - Turning on Aggressive turns off Flee, and the other way round.
 
@@ -40,7 +41,7 @@ It uses the raid marks: the bots go for their own mark in a fight. They do not s
 
 | Button | Action |
 | --- | --- |
-| Name | Target it, and read its settings if it is a bot |
+| Name | Left click: target it, and read its settings if it is a bot. Right click: call only this bot back from the fight. |
 | Aggro, Follow, Flee | Green: on, gray: off. Click to change. |
 | Cross / triangle | The group of a DPS. Left click changes it, right click takes the bot out of the groups. Your target stays. |
 | ... | The server's own window for the bot: talents, attack target, crowd control target |
@@ -69,7 +70,7 @@ Right click casts on your target instead, where the spell needs one. Your target
 
 ## Good to know
 
-- **There is no way to stop an attack**: the server has no command for it, the bots fight until the target is dead. Do not send them on a training dummy, only removing them from the party helps there.
+- **Calling the bots back** uses `.combatstop` on each of them, because the server has no command for the whole party. It works most of the time; if somebody stays there, walk farther away and press it again.
 - Changing the settings of one bot, Bags and Trade **target that bot**, because the server works on your target. The buttons for everyone do not change your target.
 - **In combat** the window can only be opened and closed with a key: set it in Key Bindings → ZCommand. You can also leave the window open.
 - If a conversation window is open, close it first: the addon uses the same kind of window in the background.

@@ -252,8 +252,8 @@ function Z:CreateSendButtons(page, y)
 		{ "Triangle", 4, "The triangle group goes to your target." },
 		{ "Both", SKULL, "Both groups go to your target, one after the other. It gets the skull at the end." },
 	}) do
-		local b = Z.MakeButton(page, t[1], 74, 22)
-		b:SetPoint("TOPLEFT", 8 + (i - 1) * 77, y)
+		local b = Z.MakeButton(page, t[1], 91, 22)
+		b:SetPoint("TOPLEFT", 8 + (i - 1) * 94, y)
 		Icon(b, t[2], 4)
 		b.label:ClearAllPoints()
 		b.label:SetPoint("LEFT", 21, 0)
@@ -263,8 +263,8 @@ function Z:CreateSendButtons(page, y)
 		end)
 		self.sendButtons[i] = b
 	end
-	local b = Z.MakeButton(page, "Auto next", 83, 22)
-	b:SetPoint("TOPLEFT", 239, y)
+	local b = Z.MakeButton(page, "Auto next", 99, 22)
+	b:SetPoint("TOPLEFT", 290, y)
 	b.tip = function()
 		return { "Auto next: " .. (Z.db.autoMark ~= false and "on" or "off"),
 			"When the enemy a group was sent to dies, the group goes to the next one with the same name.",

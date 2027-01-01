@@ -10,4 +10,6 @@
 	<Binding name="ZCOMMAND_MARK3">
 		ZCommand_Mark(3)
 	</Binding>
+	<Binding name="CLICK ZCommandBack:LeftButton">
+	</Binding>
 </Bindings>
