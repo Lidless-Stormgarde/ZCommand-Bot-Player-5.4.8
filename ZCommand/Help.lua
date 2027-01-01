@@ -28,7 +28,7 @@ local TEXT = {
 		"Where it is when you log in with it: after Send home, where you called it. If you just log out without Send home, it is back where it was before.",
 		"Trade tab, Bags: what it has. Right click an item: equip it, the chat tells the result. Left click: put it into a trade." },
 	{ "New bots",
-		"They start with Follow on, Aggressive and Flee off, if you are the leader. If the others all have something else set, the new one gets the same." },
+		"They start with Follow on, Aggressive and Flee off, if you are the leader. Follow is turned on for everyone when a new one comes. If the others all have Aggressive or Flee on, the new one gets that too." },
 	{ "What the server does not let",
 		"The bots do not accept trades yet.",
 		"Cross, Triangle and Both work only in a fight, they do not start one. Use Attack or Pull for that.",

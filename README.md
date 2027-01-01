@@ -47,7 +47,7 @@ It uses the raid marks: the bots go for their own mark in a fight. They do not s
 | ... | The server's own window for the bot: talents, attack target, crowd control target |
 | X | Remove from the party, after a confirmation. One of your own characters is logged out too. |
 
-A new bot starts with Follow on, Aggressive and Flee off, if you are the party leader. If your other bots all have something else set, the new one gets the same.
+A new bot starts with Follow on, Aggressive and Flee off, if you are the party leader. Follow is turned on for everyone when a new one comes. If your other bots all have Aggressive or Flee on, the new one gets that too.
 
 **Spells**: what you may want to ask from a bot, and it does not decide on its own. Only those are shown that the bots in your party already have at their level.
 - Warlock: Soulstone (on the healer), Soulwell, Ritual of Summoning

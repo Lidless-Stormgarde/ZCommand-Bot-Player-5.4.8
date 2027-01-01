@@ -279,12 +279,16 @@ function Z:PartySet(what, on, auto)
 			end
 		end
 	end
+	if what == "Follow" and not auto then
+		self:FollowSettled()
+	end
 	self:Run({
 		auto = auto, silent = auto, key = what, cmd = self.CMD_PARTY, path = { what .. (on and " on" or " off") },
 		done = function()
 			for i = 1, 4 do
 				local name = UnitName("party" .. i)
-				if name then
+				-- one that has just come may not have got it
+				if name and not (auto and self:JustCame(name)) then
 					self.states[name] = self.states[name] or {}
 					self.states[name][strlower(what)] = on
 				end
@@ -329,13 +333,37 @@ function Z:PartyToggle(what)
 end
 
 -- A new bot starts like this. The server can set it without a target only for the whole party,
--- so if the others have something else, the new one gets the same as they have.
+-- so if the others have something else, the new one gets the same as they have. Follow is always
+-- turned on, and again until the new one says "following": one that has just come may miss it.
 local DEFAULTS = { { "Follow", true }, { "Aggressive", false }, { "Flee", false } }
 local tries = {}
+local came = {}		-- [name] = { at, sent }: new, and has not said yet that it follows
+local READY, AGAIN, MAX = 3, 6, 3
 local later = CreateFrame("Frame")
 later:Hide()
 
+function Z:JustCame(name)
+	return came[name] and GetTime() - came[name].at < READY - 0.5
+end
+
+function Z:FollowSettled(name)
+	if name then
+		came[name] = nil
+	else
+		wipe(came)
+	end
+end
+
 local function Unset(what)
+	if what == "Follow" then
+		for i = 1, 4 do
+			local c = came[UnitName("party" .. i) or ""]
+			if c and c.sent < MAX then
+				return true, true
+			end
+		end
+		return false
+	end
 	local new, value, mixed
 	for i = 1, 4 do
 		local name = UnitName("party" .. i)
@@ -354,10 +382,22 @@ local function Unset(what)
 end
 
 function Z:CheckNew()
+	for i = 1, 4 do
+		local name = UnitName("party" .. i)
+		if name and name ~= UNKNOWN and not tries[name] then
+			tries[name] = 0
+			if not (self.states[name] and self.states[name].follow ~= nil) then
+				came[name] = { at = GetTime(), sent = 0 }
+				if later:IsShown() then
+					later.at = max(later.at, GetTime() + READY)
+				end
+			end
+		end
+	end
 	for _, d in ipairs(DEFAULTS) do
 		if Unset(d[1]) then
 			if not later:IsShown() then
-				later.at = GetTime() + 2	-- several may come together
+				later.at = GetTime() + READY	-- several may come together
 				later:Show()
 			end
 			return
@@ -387,11 +427,14 @@ later:SetScript("OnUpdate", function(self)
 	if sent then
 		for i = 1, 4 do
 			local name = UnitName("party" .. i)
-			if name then
+			if name and not Z:JustCame(name) then
 				tries[name] = (tries[name] or 0) + 1
+				if came[name] then
+					came[name].sent = came[name].sent + 1
+				end
 			end
 		end
-		self.at = GetTime() + 5		-- once more, if the server did not answer
+		self.at = GetTime() + AGAIN		-- once more, if the server did not answer
 		self:Show()
 	end
 end)
@@ -425,6 +468,9 @@ end
 
 function Z:BotSet(name, what, want)
 	local key = strlower(what)
+	if what == "Follow" then
+		self:FollowSettled(name)
+	end
 	self:Run({
 		key = "bot" .. name .. what, bot = name, cmd = self.CMD_BOT, what = what,
 		path = { function(options)
@@ -580,6 +626,9 @@ function Z:Heard(msg, sender)
 		if sender and UnitName("party" .. i) == sender then
 			self.states[sender] = self.states[sender] or {}
 			self.states[sender][said[1]] = said[2]
+			if said[1] == "follow" and said[2] then
+				self:FollowSettled(sender)
+			end
 			return true
 		end
 	end
@@ -667,7 +716,7 @@ events:SetScript("OnEvent", function(self, event, name, sender)
 			end
 		end
 		if count >= min(GetNumGroupMembers() - 1, 4) then	-- after a loading screen the names may come later
-			for _, t in ipairs({ Z.states, tries }) do
+			for _, t in ipairs({ Z.states, tries, came }) do
 				for n in pairs(t) do
 					if not here[n] then
 						t[n] = nil
